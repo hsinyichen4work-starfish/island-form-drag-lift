@@ -1,0 +1,12 @@
+# data and generated output (too large / not ours to redistribute)
+data/
+*.mat
+*.nc
+*.png
+*.jpg
+*.pdf
+*.csv
+# MATLAB autosave / OS files
+*.asv
+*.m~
+.DS_Store
