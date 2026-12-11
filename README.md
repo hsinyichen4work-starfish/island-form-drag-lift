@@ -44,7 +44,7 @@ The `data_processing/` scripts additionally use the Parallel Computing, Mapping 
 | `figures/figure6_form_drag.m` | Barotropic and baroclinic form drag time series and polar scatter | `drag_calculation` |
 | `figures/figure7.m` | Drag coefficients vs. flow steadiness | `drag_calculation`, `upstream_velocity_no_tide_his` |
 | `figures/figure8_cd_cl.m` | C_D and C_L vs. flow direction (12-h values) | `drag_calculation`, `upstream_velocity_no_tide_his`, `Mygrid_real` |
-| `figures/figure8_cd_cl_12d.m` | Same as Fig. 8 but from 12-day running means | same as above |
+| `figures/figure8_cd_cl_12d.m` | Same as Fig. 8 but from 12-day running means. Default `QMODE = 'stress'` normalises by the time-averaged stress ½ρ\|⟨u\|u\|⟩\|LH (as C_Dt in Fig. 7); `QMODE = 'mean'` uses ½ρ\|Ū\|²LH | same as above |
 | `figures/figure9.m` | Lee temperature anomaly vs. drag (30 m isobath) | `isobath25_loc_model_temp`, `isobath_loc_model_temp_multi`, `temp_profile`, `drag_calculation`, `upstream_velocity_no_tide_his`, `real_ssh_gradient`, `ERA5_DATA.nc` |
 | `figures/figure10.m` | Baroclinic/barotropic drag ratio vs. wake temperature and vorticity | `inwake_tempano_pm30`, `inwake_zeta`, `temp_profile`, `upstream_velocity_no_tide_his`, `drag_calculation` |
 

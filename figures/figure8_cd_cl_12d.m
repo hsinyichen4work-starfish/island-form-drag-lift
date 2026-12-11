@@ -1,9 +1,15 @@
 %% figure8_cd_cl_12d.m
 % 12-day version of Figure 8 (figure8_cd_cl.m): drag (C_D) and lift (C_L)
 % coefficients from 12-day running means instead of the instantaneous 12-h values.
-%   Ubar = 12-day running mean of U_plat,  Fbar = 12-day running mean of F
-%   C_D = |Fbar| cos(th_F - th_Ubar) / q,  C_L = |Fbar| sin(th_F - th_Ubar) / q
-%   q   = 0.5 rho |Ubar|^2 L H     (C_L > 0 = force to the LEFT of the mean flow)
+%   Fbar = 12-day running mean of F.  Two normalisations (set QMODE before running):
+%   QMODE = 'stress' (default): time-averaged stress, as C_Dt in figure7.m
+%       tau = 12-day running mean of u|u|  (vector),   q = 0.5 rho |tau| L H
+%       angles relative to the stress direction th_tau = angle(tau)
+%   QMODE = 'mean': mean flow only
+%       Ubar = 12-day running mean of U_plat,           q = 0.5 rho |Ubar|^2 L H
+%       angles relative to the mean-flow direction th_Ubar
+%   C_D = |Fbar| cos(th_F - th) / q,  C_L = |Fbar| sin(th_F - th) / q
+%   (C_L > 0 = force to the LEFT of the flow)
 % Running mean is centred, 24 samples (12 d) at every 12-h step; the first and
 % last 6 days are dropped. Mask: 2016 onward and |Ubar| > UMIN (default 0.03 m/s,
 % as in the 12-day window analysis). Plotted vs the mean-flow direction, coloured by |Ubar|.
@@ -18,8 +24,9 @@
 %   drag_calculation.mat              (BT_X/Y, BC_X/Y, time)
 %   Mygrid_real.mat                   (island outline)
 
-if ~exist('UMIN', 'var'), UMIN = 0.03; end    % m/s, threshold on |Ubar|
-clearvars -except UMIN; clc; close all;
+if ~exist('UMIN', 'var'),  UMIN = 0.03; end       % m/s, threshold on |Ubar|
+if ~exist('QMODE', 'var'), QMODE = 'stress'; end   % 'stress' or 'mean'
+clearvars -except UMIN QMODE; clc; close all;
 dataDir = drag_data_dir();   % set in functions/drag_data_dir.m
 if isempty(dataDir), dataDir = pwd; end
 
@@ -39,22 +46,36 @@ nw  = 24;                                   % 12 days of 12-h samples
 n   = numel(time);  idx = 1:n;
 ok  = idx > nw/2 & idx <= n - nw/2;         % drop partial windows at the ends
 rm  = @(x) movmean(x, nw);
-Uc  = rm(VUP.on_plat_u + 1i*VUP.on_plat_v);
+u   = VUP.on_plat_u + 1i*VUP.on_plat_v;          % 12-h velocity (complex)
+Uc  = rm(u);                                     % Ubar
+tau = rm(u .* abs(u));                           % <u|u|>  (time-averaged stress / rho)
 FBT = rm(DRAG.BT_X + 1i*DRAG.BT_Y);
 FBC = rm(DRAG.BC_X + 1i*DRAG.BC_Y);
-current_ang = angle(Uc);
-current_mag = abs(Uc);
+current_mag = abs(Uc);                           % colour + mask: |Ubar| in both modes
 dum = current_mag > UMIN & year(datetime(time, 'ConvertFrom', 'datenum')) > 2015 & ok;
 fprintf('12-day running mean: %d of %d steps kept (|Ubar| > %.2f m/s)\n', sum(dum), n, UMIN);
 
 rho = 1025; L = 30000; H = 60;
-q   = 0.5 * current_mag.^2 * rho * L * H;
+switch QMODE
+    case 'stress'
+        current_ang = angle(tau);
+        q = 0.5 * abs(tau) * rho * L * H;
+        dth = rad2deg(abs(mod(angle(tau) - angle(Uc) + pi, 2*pi) - pi));
+        fprintf('QMODE = stress: q from |<u|u|>|.  |<u|u|>| / |Ubar|^2 median %.2f;  |th_tau - th_Ubar| median %.0f deg\n', ...
+            median(abs(tau(dum)) ./ abs(Uc(dum)).^2), median(dth(dum)));
+    case 'mean'
+        current_ang = angle(Uc);
+        q = 0.5 * current_mag.^2 * rho * L * H;
+        fprintf('QMODE = mean: q from |Ubar|^2\n');
+end
 [Cd_BT, Cl_BT] = coeffs(FBT, current_ang, q, dum);
 [Cd_BC, Cl_BC] = coeffs(FBC, current_ang, q, dum);
+move = 6;                                        % r-axis offset (C = 0 drawn at r = move)
+if strcmp(QMODE, 'stress'), rt = 0 : 3 : 18; else, rt = 0 : 6 : 30; end   % r ticks -6...12 / -6...24
 nm = {'Cd BT','Cl BT','Cd BC','Cl BC'}; CC = {Cd_BT, Cl_BT, Cd_BC, Cl_BC};
 for k = 1:4
     fprintf('  %s  median %+.2f  p5 %+.2f  p95 %+.2f  (outside r-axis: %d)\n', nm{k}, ...
-        median(CC{k}(dum)), prctile(CC{k}(dum),5), prctile(CC{k}(dum),95), sum(dum & (CC{k} < -6 | CC{k} > 24)));
+        median(CC{k}(dum)), prctile(CC{k}(dum),5), prctile(CC{k}(dum),95), sum(dum & (CC{k} < -move | CC{k} > max(rt) - move)));
 end
 
 %% Direction-bin medians (18 bins)
@@ -72,7 +93,7 @@ fi.Units = 'centimeters'; fi.Position = [2 2 26 22];
 cmap = speed_cmap();
 colormap(cmap(round(end/4)+1:end, :))     % drop the light-yellow first quarter
 til = tiledlayout(2,2); til.Padding = "loose"; til.TileSpacing = "tight";
-move = 6; s = 120; rt = 0 : 6 : 30;   % r ticks -6 ... 24 (12-d values are larger than 12-h)
+s = 120 * max(rt) / 30;                  % island outline scaled with the r-axis
 
 for k = 1:4
     nexttile
@@ -106,7 +127,8 @@ cb = colorbar; cb.Layout.Tile = 'east';
 cb.Title.String = ['|' char(362) '_{plat}| [m/s]'];   % U-bar = 12-day mean      % title on top of the colorbar
 fontsize(fi, 'scale', 1.25)
 
-exportgraphics(fi, fullfile(dataDir, 'figure8_cd_cl_12d.png'), 'Resolution', 300);
+sfx = ''; if strcmp(QMODE, 'stress'), sfx = '_stress'; end
+exportgraphics(fi, fullfile(dataDir, ['figure8_cd_cl_12d' sfx '.png']), 'Resolution', 300);
 
 %% ===================== local functions =====================
 
