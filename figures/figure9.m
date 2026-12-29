@@ -354,6 +354,50 @@ set(gca, 'YScale', 'log')
 xlim([2.8180   31.6058])
 ylim([0.0755   34.8014])
 
+%% figure 52: linear version of figure 51 using ALL windows (warm ones too).
+% delta = C*U/N is multiplied through by dT/dz, so the y axis is just the
+% temperature anomaly and no longer contains the stratification:
+%   -DeltaT = C * (U/N) * dT/dz
+% N and dT/dz are over the full 0-60 m column, as in figure 51
+xdata52 = vel_wind(:) ./ N_full(:) .* dtdz_full_wind(:);
+ydata52 = -ano_file_wind(:);
+ok52 = isfinite(xdata52) & isfinite(ydata52);
+xdata52 = xdata52(ok52); ydata52 = ydata52(ok52);
+
+% best fit (slope + intercept), and fit forced through (0,0).
+% Both R^2 are relative to the mean of y, so they can be compared directly
+sst52 = sum((ydata52 - mean(ydata52)).^2);
+p52 = polyfit(xdata52,ydata52,1);
+rsq52 = 1 - sum((ydata52 - polyval(p52,xdata52)).^2) / sst52;
+C52 = xdata52 \ ydata52; % least squares without intercept
+rsq52_0 = 1 - sum((ydata52 - C52*xdata52).^2) / sst52;
+
+% 8 bins with (nearly) equal number of windows: mean, bars = 25-75% quartiles
+nbin52 = 8;
+[~,order52] = sort(xdata52);
+bin52 = zeros(size(xdata52));
+bin52(order52) = ceil((1:length(xdata52))' * nbin52 / length(xdata52));
+xbin52 = accumarray(bin52,xdata52,[],@mean);
+ybin52 = accumarray(bin52,ydata52,[],@mean);
+quart_2552 = accumarray(bin52,ydata52,[],@(v) quantile(v,0.25));
+quart_7552 = accumarray(bin52,ydata52,[],@(v) quantile(v,0.75));
+
+fprintf('\n===== figure 52: -DeltaT vs (U/N)dT/dz, all windows (n = %d, %d with -DeltaT < 0) =====\n', ...
+    length(ydata52), nnz(ydata52 < 0));
+fprintf('best fit:      slope %.3f, intercept %.3f degC, R2 %.3f\n', p52(1), p52(2), rsq52);
+fprintf('through (0,0): C = %.3f, R2 %.3f\n', C52, rsq52_0);
+
+figure(52); clf; hold on
+scatter(xdata52,ydata52,12,[1 1 1]*0.5,"filled")
+xx52 = [0 max(xdata52)];
+plot(xx52,polyval(p52,xx52),"k-","LineWidth",1);
+errorbar(xbin52,ybin52,ybin52-quart_2552,quart_7552-ybin52,"rs","LineWidth",1, ...
+    "MarkerSize",9,"MarkerFaceColor","r");
+box on; axis square
+xlim([0 1.8]); ylim([-0.6 1.4])
+xlabel("(U/N) dT/dz  (^{\circ}C)"); ylabel("-\Delta T  (^{\circ}C)")
+set(gca,'FontSize',get(gca,'FontSize')*1.2)
+
 %% figure 8: same as figure 5, but x = (U/N)*(dT/dz) and y = -ano
 % (instead of U/N vs -ano/(dT/dz)); anomaly = window-averaged temp_colavg_ano from the .mat
 dum8 = ano_file_wind < 0;
